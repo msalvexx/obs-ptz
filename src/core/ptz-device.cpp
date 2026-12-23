@@ -459,12 +459,21 @@ double PTZDevice::speed(const char *name) const
 	return a ? a->speed : 0;
 }
 
+/* A move to a position drives no axis at a speed, so a stop is sent whether or
+ * not any speed changes */
 void PTZDevice::stop()
+{
+	for (Axis &a : m_axes)
+		a.speed = 0;
+	moveStop();
+}
+
+void PTZDevice::moveStop()
 {
 	OBSDataAutoRelease speeds = obs_data_create();
 	for (const Axis &a : m_axes)
 		obs_data_set_double(speeds, a.name, 0);
-	drive(speeds.Get());
+	moveDrive(speeds.Get());
 }
 
 void PTZDevice::drive(OBSData speeds)

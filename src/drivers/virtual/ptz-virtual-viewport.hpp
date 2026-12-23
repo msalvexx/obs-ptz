@@ -95,6 +95,13 @@ public:
 	}
 	/* The speeds end, and an eased move goes on */
 	void stop() { m_speed = {}; }
+	/* Both end, leaving the viewport where it has got to */
+	void halt()
+	{
+		m_speed = {};
+		m_easing = false;
+		m_pos = position();
+	}
 
 	/* Eased moves: from where the viewport is shown to there, over the
 	 * recall time, ending the speeds. The axes a call does not name keep

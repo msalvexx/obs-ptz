@@ -703,3 +703,20 @@ def test_it_starts_where_it_was_left(obs_world, plain_source, tmp_path):
     })
     obs_world.wait_for_device_by_name(plain_source, tmp_path / "device.json", lambda r: r["found"] and r["bound"])
     wait_for_position(obs_world, plain_source, tmp_path, pan=0.5, tilt=-0.25, zoom=0.75)
+
+
+def test_stop_ends_an_eased_move_where_it_is(obs_world, virtual_cam, tmp_path):
+    obs_world.update_device(virtual_cam, recall_seconds=5.0)
+    move(obs_world, virtual_cam, zoom=1.0)
+    wait_for_position(obs_world, virtual_cam, tmp_path, zoom=1.0, timeout=8)
+    move(obs_world, virtual_cam, pan=0.7, tilt=0.0)
+    obs_world.wait_for_device_state(virtual_cam, tmp_path / "state.json",
+                                    lambda r: r["state"].get("pan", 0) > 0.05, timeout=8)
+
+    obs_world.call_proc(virtual_cam, "ptz_stop")
+
+    time.sleep(0.5)
+    halted = state_of(obs_world, virtual_cam, tmp_path)["pan"]
+    time.sleep(1.0)
+    assert state_of(obs_world, virtual_cam, tmp_path)["pan"] == pytest.approx(halted, abs=0.001)
+    assert halted < 0.65

@@ -447,6 +447,11 @@ protected:
 	 * focus: range[0.0, 1.0], 0.0 == far focus, 1.0 == near focus
 	 */
 	virtual void moveDrive(OBSData speeds) = 0;
+	/* moveStop(): end every movement, a move to a position or by a distance
+	 * too, with every speed already 0. A speed of 0 on each axis does that
+	 * on a camera that a speed command takes over; a driver where it doesn't
+	 * overrides this. */
+	virtual void moveStop();
 	virtual void moveRel(OBSData distances) { Q_UNUSED(distances); }
 	virtual void moveAbs(OBSData positions) { Q_UNUSED(positions); }
 

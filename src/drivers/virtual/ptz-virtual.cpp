@@ -142,6 +142,14 @@ void PTZVirtual::moveDrive(OBSData)
 		m_easeReported = true;
 }
 
+void PTZVirtual::moveStop()
+{
+	/* Halted on the way, which is no arrival */
+	m_easeReported = true;
+	std::lock_guard<std::mutex> lock(m_lock);
+	m_viewport.halt();
+}
+
 /* Pan, tilt and zoom start together, in the one move that is reported finished */
 void PTZVirtual::moveAbs(OBSData positions)
 {

@@ -319,3 +319,17 @@ TEST_CASE("VirtualViewport setConfig and bad input", "[motion]")
 		CHECK(vp.position().zoom == Approx(1.0));
 	}
 }
+
+TEST_CASE("VirtualViewport halt", "[motion]")
+{
+	VirtualViewport vp = zoomedIn(1.0);
+	vp.moveTo({0.5, 0, 1});
+	vp.tick(0.5);
+	double pan = vp.position().pan;
+
+	vp.halt();
+
+	CHECK_FALSE(vp.moving());
+	vp.tick(1.0);
+	CHECK(vp.position().pan == Approx(pan));
+}

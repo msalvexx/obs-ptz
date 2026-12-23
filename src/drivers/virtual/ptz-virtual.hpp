@@ -47,6 +47,7 @@ public:
 
 	Features features() const override;
 	void moveDrive(OBSData speeds) override;
+	void moveStop() override;
 	void moveAbs(OBSData positions) override;
 	void moveRel(OBSData distances) override;
 	void pantilt_home() override;
