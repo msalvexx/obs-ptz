@@ -319,3 +319,39 @@ TEST_CASE("VirtualViewport setConfig and bad input", "[motion]")
 		CHECK(vp.position().zoom == Approx(1.0));
 	}
 }
+
+TEST_CASE("VirtualViewport move at a speed", "[motion]")
+{
+	SECTION("takes as long as the distance at that speed")
+	{
+		/* 0.5 pan units at half of 0.5/4 a second, peaking at 1.5 times the mean */
+		VirtualViewport vp = zoomedIn(1.0);
+		vp.moveTo({0.5, 0, 1}, 0.5);
+		vp.tick(6.0);
+		CHECK(vp.position().pan == Approx(0.25));
+		CHECK(vp.moving());
+		vp.tick(6.0);
+		CHECK(vp.position().pan == Approx(0.5));
+		CHECK_FALSE(vp.moving());
+	}
+
+	SECTION("the slowest axis sets the time")
+	{
+		/* zoom: 1.0 at 0.5 a second, so 3 s */
+		VirtualViewport vp = zoomedIn(0.0);
+		vp.moveZoomTo(1.0, 1.0);
+		vp.tick(1.5);
+		CHECK(vp.position().zoom == Approx(0.5));
+		vp.tick(1.5);
+		CHECK_FALSE(vp.moving());
+	}
+
+	SECTION("a speed of nothing is the slowest, not none")
+	{
+		VirtualViewport vp = zoomedIn(1.0);
+		vp.moveTo({0.5, 0, 1}, 0.0);
+		vp.tick(10.0);
+		CHECK(vp.position().pan > 0);
+		CHECK(vp.moving());
+	}
+}

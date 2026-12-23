@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 /* No Qt and no OBS in here, so that it is tested on its own, see
  * tests/virtual-ptz. Nothing is thread-safe: the caller's lock is. */
@@ -100,20 +101,22 @@ public:
 	 * recall time, ending the speeds. The axes a call does not name keep
 	 * the target of the move they are in, so that pan and tilt, then zoom,
 	 * as a preset recall asks for them, arrive together; a new call starts
-	 * the time again from where the viewport is. */
-	void moveTo(const VirtualPosition &target) { ease(target); }
-	void movePanTiltTo(double pan, double tilt)
+	 * the time again from where the viewport is.
+	 * A speed in [0, 1] takes the place of the recall time: the move takes
+	 * as long as its longest axis does, peaking at that much of the rate. */
+	void moveTo(const VirtualPosition &target, std::optional<double> speed = {}) { ease(target, speed); }
+	void movePanTiltTo(double pan, double tilt, std::optional<double> speed = {})
 	{
 		VirtualPosition target = easeTarget();
 		target.pan = pan;
 		target.tilt = tilt;
-		ease(target);
+		ease(target, speed);
 	}
-	void moveZoomTo(double zoom)
+	void moveZoomTo(double zoom, std::optional<double> speed = {})
 	{
 		VirtualPosition target = easeTarget();
 		target.zoom = zoom;
-		ease(target);
+		ease(target, speed);
 	}
 	/* By a distance, from where the viewport is going if it is going
 	 * somewhere, so that nudges that come quicker than a move takes add up,
@@ -139,7 +142,7 @@ public:
 			return;
 		if (m_easing) {
 			m_elapsed += seconds;
-			double t = m_config.recallSeconds > 0 ? std::min(1.0, m_elapsed / m_config.recallSeconds) : 1.0;
+			double t = m_seconds > 0 ? std::min(1.0, m_elapsed / m_seconds) : 1.0;
 			if (t >= 1.0) {
 				m_pos = m_to;
 				m_easing = false;
@@ -173,18 +176,39 @@ private:
 	bool m_easing = false;
 	VirtualPosition m_from, m_to;
 	double m_elapsed = 0;
+	/* How long the eased move takes */
+	double m_seconds = 0;
 
 	/* What an eased move in progress is going to, or where the viewport was
 	 * told to be: position() would lose a pan that waits for the zoom that
 	 * makes room for it, as an instant recall sends them one after the other */
 	VirtualPosition easeTarget() const { return m_easing ? m_to : m_pos; }
-	void ease(VirtualPosition target)
+	/* How long a move at `speed` takes. Smoothstep peaks at 1.5 times its
+	 * mean speed, and pan and tilt are over the closer scale, where the
+	 * picture moves fastest. A speed of 0 is taken as a hundredth. */
+	double secondsAt(double speed, const VirtualPosition &to) const
+	{
+		VirtualPosition from = position();
+		double s = std::clamp(speed, 0.01, 1.0);
+		double toScale = std::pow(m_config.maxZoom, to.zoom);
+		double panTilt = m_config.panTiltRate * s / std::max(scale(), toScale);
+		double zoom = m_config.zoomRate * s;
+		double limit = limitAt(toScale);
+		auto time = [](double distance, double rate) {
+			return rate > 0 ? 1.5 * distance / rate : 0.0;
+		};
+		return std::max({time(std::abs(std::clamp(to.pan, -limit, limit) - from.pan), panTilt),
+				 time(std::abs(std::clamp(to.tilt, -limit, limit) - from.tilt), panTilt),
+				 time(std::abs(to.zoom - from.zoom), zoom)});
+	}
+	void ease(VirtualPosition target, std::optional<double> speed = {})
 	{
 		if (!std::isfinite(target.pan) || !std::isfinite(target.tilt) || !std::isfinite(target.zoom))
 			return;
 		target = {std::clamp(target.pan, -1.0, 1.0), std::clamp(target.tilt, -1.0, 1.0), clamp01(target.zoom)};
 		m_speed = {};
-		if (m_config.recallSeconds <= 0) {
+		m_seconds = speed && std::isfinite(*speed) ? secondsAt(*speed, target) : m_config.recallSeconds;
+		if (m_seconds <= 0) {
 			m_pos = target;
 			m_easing = false;
 			return;

@@ -128,7 +128,8 @@ obs_properties_t *PTZVirtual::get_obs_properties()
  * absolute positions */
 PTZDevice::Features PTZVirtual::features() const
 {
-	return Pan | Tilt | Zoom | PanAbs | TiltAbs | PanRel | TiltRel | ZoomAbs | Home | MoveCompletion;
+	return Pan | Tilt | Zoom | PanAbs | TiltAbs | PanRel | TiltRel | ZoomAbs | Home | MoveCompletion | PanAbsSpeed |
+	       TiltAbsSpeed | ZoomAbsSpeed;
 }
 
 void PTZVirtual::moveDrive(OBSData)
@@ -150,11 +151,19 @@ void PTZVirtual::moveAbs(OBSData positions)
 	if (!pantilt && !zoom)
 		return;
 	m_easeReported = false;
+	/* One move, so one speed: the lowest of the axes' caps */
+	std::optional<double> at;
+	for (const char *axis : {"pan", "tilt", "zoom"}) {
+		std::optional<double> s = positionSpeed(positions, axis);
+		if (s && obs_data_has_user_value(positions, axis))
+			at = at ? std::min(*at, *s) : *s;
+	}
 	std::lock_guard<std::mutex> lock(m_lock);
 	if (pantilt)
-		m_viewport.movePanTiltTo(obs_data_get_double(positions, "pan"), obs_data_get_double(positions, "tilt"));
+		m_viewport.movePanTiltTo(obs_data_get_double(positions, "pan"), obs_data_get_double(positions, "tilt"),
+					 at);
 	if (zoom)
-		m_viewport.moveZoomTo(obs_data_get_double(positions, "zoom"));
+		m_viewport.moveZoomTo(obs_data_get_double(positions, "zoom"), at);
 }
 
 void PTZVirtual::moveRel(OBSData distances)

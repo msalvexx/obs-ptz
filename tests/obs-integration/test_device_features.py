@@ -9,7 +9,7 @@ import pytest
 FEATURES = {
     "visca-tcp": {"pantilt", "pantilt_abs", "pantilt_rel", "pan", "tilt", "pan_abs", "tilt_abs", "pan_rel",
                   "tilt_rel", "home", "zoom", "zoom_abs", "focus", "focus_abs", "focus_onetouch", "autofocus",
-                  "presets", "power", "wb_onepush", "diagnostics", "tally_light"},
+                  "presets", "power", "wb_onepush", "diagnostics", "tally_light", "pan_abs_speed", "tilt_abs_speed"},
     "pelco-d": {"pantilt", "pan", "tilt", "zoom", "focus", "home", "presets"},
 }
 # ...and at least this, for ONVIF, which has focus too if ptzsim has an
