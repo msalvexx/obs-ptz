@@ -96,6 +96,10 @@ public:
 		 * kRecallBackstopMs after the recall, in case it never hears;
 		 * without it the device guesses, kRecallSettleMs after */
 		MoveCompletion = 1 << 19,
+		/* moveAbs() honors the "speed" it is given on that axis */
+		PanAbsSpeed = 1 << 20,
+		TiltAbsSpeed = 1 << 21,
+		ZoomAbsSpeed = 1 << 22,
 	};
 	Q_DECLARE_FLAGS(Features, Feature)
 	/* Each feature, and its name in the state's "features" */
@@ -112,6 +116,9 @@ protected:
 	/* The speed an axis is being driven at, after its cap and inversion; 0
 	 * for one not moving */
 	double speed(const char *axis) const;
+	/* The speed moveAbs() was asked to move `axis` at, in [0, 1] and no more
+	 * than the axis's cap, or none if the caller gave none */
+	std::optional<double> positionSpeed(OBSData positions, const char *axis) const;
 
 	/* How long a recall is taken to take, for a driver without MoveCompletion */
 	static constexpr int kRecallSettleMs = 3000;
@@ -445,6 +452,8 @@ protected:
 	 * pan, tilt: range[-1.0, 1.0], positive for clockwise, move to up/right
 	 * zoom: range[0.0, 1.0], 0.0 == wide angle, 1.0 == telephoto
 	 * focus: range[0.0, 1.0], 0.0 == far focus, 1.0 == near focus
+	 * There may be a "speed" too, range[0.0, 1.0], which a driver reads with
+	 * positionSpeed() and reports with the <axis>AbsSpeed features.
 	 */
 	virtual void moveDrive(OBSData speeds) = 0;
 	/* moveStop(): end every movement, a move to a position or by a distance

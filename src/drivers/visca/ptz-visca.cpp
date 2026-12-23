@@ -820,7 +820,7 @@ PTZDevice::Features PTZVisca::features() const
 	/* A VISCA pan/tilt command moves both axes */
 	const QList<QPair<const char *, Features>> actions = {
 		{"pantilt_drive", Pan | Tilt},
-		{"pantilt_abs", PanAbs | TiltAbs},
+		{"pantilt_abs", PanAbs | TiltAbs | PanAbsSpeed | TiltAbsSpeed},
 		{"pantilt_rel", PanRel | TiltRel},
 		{"pantilt_home", Home},
 		{"zoom_drive", Zoom},
@@ -1284,7 +1284,13 @@ void PTZVisca::moveAbs(OBSData positions)
 	if (obs_data_has_user_value(positions, "pan") || obs_data_has_user_value(positions, "tilt")) {
 		int pan = std::clamp(obs_data_get_double(positions, "pan"), -1.0, 1.0) * visca_pan_range;
 		int tilt = std::clamp(obs_data_get_double(positions, "tilt"), -1.0, 1.0) * visca_tilt_range;
-		send_action("pantilt_abs", {0x0f, 0x0f, pan, tilt});
+		/* The speed asked for, of the camera's fastest, or else 15 */
+		auto at = [&](const char *axis, unsigned int max) {
+			std::optional<double> s = positionSpeed(positions, axis);
+			return s ? std::max(1, (int)std::lround(*s * max)) : 0x0f;
+		};
+		send_action("pantilt_abs",
+			    {at("pan", visca_pan_speed_max), at("tilt", visca_tilt_speed_max), pan, tilt});
 	}
 	if (obs_data_has_user_value(positions, "zoom")) {
 		int pos = std::clamp(obs_data_get_double(positions, "zoom"), 0.0, 1.0) * visca_zoom_range;

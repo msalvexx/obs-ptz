@@ -552,6 +552,7 @@ class ViscaCameraLogic:
 
     def cmd010602(self, dg):
         '''Pan-tiltDrive-AbsolutePosition'''
+        self.state.visca_abs_speeds = [dg[4], dg[5]]
         pan = self.decode_s16(dg[6:10])
         tilt = self.decode_s16(dg[10:14])
         self.state.set_position(pan=to_shared_signed(pan, PT_POS_RANGE),

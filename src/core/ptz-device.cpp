@@ -7,6 +7,7 @@
 
 #include <obs.hpp>
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <functional>
 #include <vector>
@@ -167,7 +168,7 @@ PTZDevice::PTZDevice(OBSData config, obs_source_t *filter) : QObject()
 	addProc("void ptz_home_save()", ptz_device_proc<&PTZDevice::pantilt_set_home>, this);
 	addProc("void ptz_move(float pan, float tilt, float zoom, float focus)", ptz_device_proc<&PTZDevice::move>,
 		this);
-	addProc("void ptz_move_abs(float pan, float tilt, float zoom, float focus)",
+	addProc("void ptz_move_abs(float pan, float tilt, float zoom, float focus, float speed)",
 		ptz_device_proc<&PTZDevice::move_abs>, this);
 	addProc("void ptz_move_rel(float pan, float tilt)", ptz_device_proc<&PTZDevice::move_rel>, this);
 	addProc("void ptz_preset_save(string id)", ptz_device_proc<&PTZDevice::preset_save>, this);
@@ -453,6 +454,14 @@ const PTZDevice::Axis *PTZDevice::axis(const char *name) const
 	return const_cast<PTZDevice *>(this)->axis(name);
 }
 
+std::optional<double> PTZDevice::positionSpeed(OBSData positions, const char *name) const
+{
+	const Axis *a = axis(name);
+	if (!a || !obs_data_has_user_value(positions, "speed"))
+		return {};
+	return std::min(obs_data_get_double(positions, "speed"), a->speedMax);
+}
+
 double PTZDevice::speed(const char *name) const
 {
 	const Axis *a = axis(name);
@@ -535,11 +544,18 @@ void PTZDevice::move(calldata_t *cd)
 void PTZDevice::move_abs(calldata_t *cd)
 {
 	OBSData positions = moveValues(cd);
-	QMetaObject::invokeMethod(this, [this, positions] {
+	double speed = 0;
+	std::optional<double> at;
+	if (calldata_get_float(cd, "speed", &speed) && std::isfinite(speed))
+		at = std::clamp(speed, 0.0, 1.0);
+	QMetaObject::invokeMethod(this, [this, positions, at] {
 		cancelRecall();
 		pairPanTilt(positions);
-		if (dataCount(positions))
-			moveAbs(positions);
+		if (!dataCount(positions))
+			return;
+		if (at)
+			obs_data_set_double(positions, "speed", *at);
+		moveAbs(positions);
 	});
 }
 
@@ -611,6 +627,9 @@ const QList<QPair<PTZDevice::Feature, const char *>> &PTZDevice::featureNames()
 		{Diagnostics, "diagnostics"},
 		{TallyLight, "tally_light"},
 		{MoveCompletion, "move_completion"},
+		{PanAbsSpeed, "pan_abs_speed"},
+		{TiltAbsSpeed, "tilt_abs_speed"},
+		{ZoomAbsSpeed, "zoom_abs_speed"},
 	};
 	return names;
 }

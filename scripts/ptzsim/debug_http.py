@@ -122,6 +122,7 @@ class DebugHandler(BaseHTTPRequestHandler):
             # obs-ptz has for each
             "visca": dict(self.state.visca),
             "visca_syntax_errors": self.state.visca_syntax_errors,
+            "visca_abs_speeds": self.state.visca_abs_speeds,
             "visca_inquiries": list(self.state.visca_inquiries),
             "visca_inquiry_counts": dict(self.state.visca_inquiry_counts),
             "visca_requests_while_late": self.state.visca_requests_while_late,

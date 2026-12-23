@@ -36,7 +36,7 @@ changes in the camera.
 
 ## API version
 
-This is version **0.11** of the PTZ API.
+This is version **0.12** of the PTZ API.
 The API is in a pre-release state, published as an RFC.
 It is subject to change at any time.
 Please provide feedback on the [API discussion
@@ -606,7 +606,7 @@ A zero stops that axis; an axis left out is left as it is.
 The sign of a speed is the way its axis's position goes, as the state reports it:
 a positive speed increases the position, a negative one decreases it.
 
-### `void ptz_move_abs(float pan, float tilt, float zoom, float focus)`
+### `void ptz_move_abs(float pan, float tilt, float zoom, float focus, float speed)`
 
 Moves to a position and stops there.
 Needs the `pan_abs`, `tilt_abs`, `zoom_abs` and `focus_abs` features, for each
@@ -619,6 +619,14 @@ Reads, each optional, so that a caller gives only the axes it moves:
   If the state hasn't that, the device doesn't know where the other is, and
   doesn't move either of them.
 - `zoom`, `focus` (float, optional, 0.0 to 1.0): the position.
+- `speed` (float, optional, 0.0 to 1.0): how fast to get there, as a fraction
+  of the camera's fastest, capped by each axis's `speed_max` setting.
+  0 is the slowest the camera has, not no movement.
+  Only an axis with its `pan_abs_speed`, `tilt_abs_speed` or `zoom_abs_speed`
+  feature honors it; another moves as it would without it.
+  A Virtual PTZ device makes one move of all the axes given, in the time the
+  longest of them takes.
+  Added in 0.12.
 
 An axis left out is left where it is.
 
@@ -1027,6 +1035,7 @@ doesn't keep it.
 | `pan_abs`, `tilt_abs`, `zoom_abs`, `focus_abs` | Move that axis to a position: `ptz_move_abs` |
 | `pan_rel`, `tilt_rel` | Move that axis by a distance: `ptz_move_rel` |
 | `pantilt`, `pantilt_abs`, `pantilt_rel` | The `pan` and `tilt` features, `pan_abs` and `tilt_abs`, or `pan_rel` and `tilt_rel`, both. Older devices report these instead of a feature for each axis |
+| `pan_abs_speed`, `tilt_abs_speed`, `zoom_abs_speed` | Move that axis to a position at the `speed` `ptz_move_abs` is given. A VISCA camera has them for pan and tilt only: its zoom command takes no speed |
 | `home` | Go to its home position: `ptz_home_recall` |
 | `home_set` | Save its current position as home: `ptz_home_save` |
 | `autofocus` | Turn autofocus on and off, with the `focus_af_enabled` state key |

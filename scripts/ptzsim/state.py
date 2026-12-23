@@ -84,6 +84,8 @@ class PTZState:
         # How many VISCA requests were answered with a syntax error: ones
         # the camera doesn't have
         self.visca_syntax_errors = 0
+        # the pan and tilt speeds of the last VISCA absolute move
+        self.visca_abs_speeds = None
         # The VISCA inquiries received, in order, to see what is asked for
         # first. Only the first INQUIRY_LOG_MAX, as a camera is asked
         # forever.
