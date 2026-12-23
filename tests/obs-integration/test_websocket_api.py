@@ -111,7 +111,7 @@ def test_list_api_gives_the_declarations(obs_world):
     api = obs_world.ws.vendor(VENDOR, "ptz_list_api")
     procs = {p["name"]: p for p in api["device-proc"]}
     assert procs["ptz_move"] == {"name": "ptz_move", "access": "control",
-                                 "decl": "void ptz_move(float pan, float tilt, float zoom, float focus)"}
+                                 "decl": "void ptz_move(float pan, float tilt, float zoom, float focus, string caller)"}
     assert procs["ptz_get_state"]["access"] == "read"
     signals = {s["name"]: s for s in api["device-signal"]}
     assert signals["ptz_state_changed"] == {"name": "ptz_state_changed",

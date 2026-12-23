@@ -151,6 +151,9 @@ private:
 	OBSData moveValues(calldata_t *cd) const;
 	void finishRecall();
 	void cancelRecall();
+	/* ptz_moved, for the axes `axes` has a value of */
+	void announceMove(const QString &caller, obs_data_t *axes);
+	OBSData presetAxes(const QString &id) const;
 	/* PTZLifecycle::Listener: the module's one frontend callback calls
 	 * these, which run onOBSStartup()/onOBSShutdown() on the device's thread */
 	void onStartup() override;

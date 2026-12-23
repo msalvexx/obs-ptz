@@ -333,6 +333,11 @@ void PTZMovementControls::accelTimerHandler()
 
 void PTZMovementControls::setPanTilt(double pan, double tilt, double pan_accel_, double tilt_accel_)
 {
+	/* An idle joystick says 0 over and over: not passed on, as it would end
+	 * a move that someone else made */
+	if (!pantiltingFlag && pan == 0 && tilt == 0 && pan_accel_ == 0 && tilt_accel_ == 0)
+		return;
+
 	pan_speed = pan;
 	tilt_speed = tilt;
 	pan_accel = pan_accel_;
@@ -378,6 +383,8 @@ void PTZMovementControls::setZoom(double zoom)
 {
 	auto modifiers = QGuiApplication::keyboardModifiers();
 	double speed = 0.5;
+	if (!zoomingFlag && zoom == 0.0)
+		return;
 	zoomingFlag = (zoom != 0.0);
 	if (modifiers.testFlag(Qt::ControlModifier))
 		speed = 1.0;
@@ -391,6 +398,8 @@ void PTZMovementControls::setFocus(double focus)
 {
 	auto modifiers = QGuiApplication::keyboardModifiers();
 	double speed = 0.5;
+	if (!focusingFlag && focus == 0.0)
+		return;
 	focusingFlag = (focus != 0.0);
 	if (modifiers.testFlag(Qt::ControlModifier))
 		speed = 1.0;

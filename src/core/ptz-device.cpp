@@ -162,16 +162,16 @@ PTZDevice::PTZDevice(OBSData config, obs_source_t *filter) : QObject()
 	 * holds the two to each other. What is registered here is checked
 	 * against its table (see ptz_proc_add()). All these functions are
 	 * prefixed with 'ptz_' so that they can be added to an existing proc_handler with low risk of conflicts */
-	addProc("void ptz_stop()", ptz_device_proc<&PTZDevice::stop>, this);
-	addProc("void ptz_home_recall()", ptz_device_proc<&PTZDevice::pantilt_home>, this);
+	addProc("void ptz_stop(string caller)", ptz_device_proc<&PTZDevice::stop>, this);
+	addProc("void ptz_home_recall(string caller)", ptz_device_proc<&PTZDevice::pantilt_home>, this);
 	addProc("void ptz_home_save()", ptz_device_proc<&PTZDevice::pantilt_set_home>, this);
-	addProc("void ptz_move(float pan, float tilt, float zoom, float focus)", ptz_device_proc<&PTZDevice::move>,
+	addProc("void ptz_move(float pan, float tilt, float zoom, float focus, string caller)", ptz_device_proc<&PTZDevice::move>,
 		this);
-	addProc("void ptz_move_abs(float pan, float tilt, float zoom, float focus)",
+	addProc("void ptz_move_abs(float pan, float tilt, float zoom, float focus, string caller)",
 		ptz_device_proc<&PTZDevice::move_abs>, this);
-	addProc("void ptz_move_rel(float pan, float tilt)", ptz_device_proc<&PTZDevice::move_rel>, this);
+	addProc("void ptz_move_rel(float pan, float tilt, string caller)", ptz_device_proc<&PTZDevice::move_rel>, this);
 	addProc("void ptz_preset_save(string id)", ptz_device_proc<&PTZDevice::preset_save>, this);
-	addProc("void ptz_preset_recall(string id)", ptz_device_proc<&PTZDevice::preset_recall>, this);
+	addProc("void ptz_preset_recall(string id, string caller)", ptz_device_proc<&PTZDevice::preset_recall>, this);
 	addProc("void ptz_preset_capture_thumbnail(string id, bool if_arrived)",
 		ptz_device_proc<&PTZDevice::preset_capture_thumbnail>, this);
 
@@ -210,6 +210,7 @@ PTZDevice::PTZDevice(OBSData config, obs_source_t *filter) : QObject()
 		addSignal("void ptz_preset_list_reset(ptr source)");
 		addSignal("void ptz_preset_create_done(ptr source, string request, string id)");
 		addSignal("void ptz_preset_recalled(ptr source, string id)");
+		addSignal("void ptz_moved(ptr source, string caller, ptr axes)");
 	}
 
 	/* The device is given its source by its filter, see setParentSource() */
@@ -486,16 +487,57 @@ void PTZDevice::drive(OBSData speeds)
 
 /* Each movement proc drops a pending recall's report, queued ahead of the move
  * so the two run in order on the device's thread */
-void PTZDevice::stop(calldata_t *)
+/* The name a move's caller gave, "" if none */
+static QString callerName(calldata_t *cd)
 {
-	QMetaObject::invokeMethod(this, [this] { cancelRecall(); });
-	QMetaObject::invokeMethod(this, "stop");
+	const char *caller = nullptr;
+	return calldata_get_string(cd, "caller", &caller) && caller ? QString::fromUtf8(caller) : QString();
 }
 
-void PTZDevice::pantilt_home(calldata_t *)
+/* An object with each of `axes` true */
+static OBSData axisSet(std::initializer_list<const char *> axes)
 {
-	QMetaObject::invokeMethod(this, [this] { cancelRecall(); });
-	QMetaObject::invokeMethod(this, "pantilt_home");
+	OBSDataAutoRelease set = obs_data_create();
+	for (const char *axis : axes)
+		obs_data_set_bool(set, axis, true);
+	return set.Get();
+}
+
+void PTZDevice::announceMove(const QString &caller, obs_data_t *axes)
+{
+	OBSDataAutoRelease moved = obs_data_create();
+	for (const Axis &a : m_axes)
+		if (obs_data_has_user_value(axes, a.name))
+			obs_data_set_bool(moved, a.name, true);
+	if (!dataCount(moved))
+		return;
+	calldata_t cd = {};
+	QByteArray name = caller.toUtf8();
+	calldata_set_string(&cd, "caller", name.constData());
+	calldata_set_ptr(&cd, "axes", moved);
+	signalDevice("ptz_moved", &cd);
+	calldata_free(&cd);
+}
+
+/* Each movement proc says who moved what, then does it, on the device's thread */
+void PTZDevice::stop(calldata_t *cd)
+{
+	QString caller = callerName(cd);
+	QMetaObject::invokeMethod(this, [this, caller] {
+		announceMove(caller, axisSet({"pan", "tilt", "zoom", "focus"}));
+		cancelRecall();
+		stop();
+	});
+}
+
+void PTZDevice::pantilt_home(calldata_t *cd)
+{
+	QString caller = callerName(cd);
+	QMetaObject::invokeMethod(this, [this, caller] {
+		announceMove(caller, axisSet({"pan", "tilt", "zoom"}));
+		cancelRecall();
+		pantilt_home();
+	});
 }
 
 OBSData PTZDevice::moveValues(calldata_t *cd) const
@@ -520,27 +562,43 @@ void PTZDevice::move(calldata_t *cd)
 	if (moving)
 		QMetaObject::invokeMethod(this, [this] { cancelRecall(); });
 
-	QMetaObject::invokeMethod(this, [this, speeds] { drive(speeds); });
+	QString caller = callerName(cd);
+	QMetaObject::invokeMethod(this, [this, speeds, caller] {
+		/* A speed, or an end to one: not a 0 where nothing moves */
+		OBSDataAutoRelease moved = obs_data_create();
+		for (const Axis &a : m_axes)
+			if (obs_data_has_user_value(speeds, a.name) &&
+			    (obs_data_get_double(speeds, a.name) != 0 || a.speed != 0))
+				obs_data_set_bool(moved, a.name, true);
+		announceMove(caller, moved);
+		drive(speeds);
+	});
 }
 
 void PTZDevice::move_abs(calldata_t *cd)
 {
 	OBSData positions = moveValues(cd);
-	QMetaObject::invokeMethod(this, [this, positions] {
+	QString caller = callerName(cd);
+	QMetaObject::invokeMethod(this, [this, positions, caller] {
 		cancelRecall();
 		pairPanTilt(positions);
-		if (dataCount(positions))
-			moveAbs(positions);
+		if (!dataCount(positions))
+			return;
+		announceMove(caller, positions);
+		moveAbs(positions);
 	});
 }
 
 void PTZDevice::move_rel(calldata_t *cd)
 {
 	OBSData distances = moveValues(cd);
-	QMetaObject::invokeMethod(this, [this, distances] {
+	QString caller = callerName(cd);
+	QMetaObject::invokeMethod(this, [this, distances, caller] {
 		cancelRecall();
-		if (dataCount(distances))
-			moveRel(distances);
+		if (!dataCount(distances))
+			return;
+		announceMove(caller, distances);
+		moveRel(distances);
 	});
 }
 
@@ -555,6 +613,9 @@ void PTZDevice::trigger(calldata_t *cd)
 		return;
 	QString action = QString::fromUtf8(name);
 	QMetaObject::invokeMethod(this, [this, action]() {
+		/* It drives the camera to its limits and back */
+		if (action == "discover_limits")
+			announceMove(QString(), axisSet({"pan", "tilt", "zoom", "focus"}));
 		if (!runTrigger(action))
 			ptz_debug("no such trigger: %s", QT_TO_UTF8(action));
 	});
@@ -757,7 +818,11 @@ void PTZDevice::preset_recall(calldata_t *cd)
 	const char *id = nullptr;
 	if (calldata_get_string(cd, "id", &id) && id) {
 		QString preset = QString::fromUtf8(id);
-		QMetaObject::invokeMethod(this, [this, preset] { recallPreset(preset); });
+		QString caller = callerName(cd);
+		QMetaObject::invokeMethod(this, [this, preset, caller] {
+			announceMove(caller, presetAxes(preset));
+			recallPreset(preset);
+		});
 	}
 }
 
@@ -1736,6 +1801,18 @@ void PTZDevice::capturePresetThumbnail(const QString &id)
 	if (!src)
 		return;
 	ptz_capture_source_thumbnail(src, this, [this, id](QImage image) { setPresetThumbnail(id, image); });
+}
+
+/* What recalling `id` moves: the values a local preset has, and for a camera
+ * preset, which the camera alone knows, pan, tilt and zoom */
+OBSData PTZDevice::presetAxes(const QString &id) const
+{
+	int index = presetIndex(id);
+	if (index < 0)
+		return axisSet({});
+	if (m_presets.at(index).onCamera())
+		return axisSet({"pan", "tilt", "zoom"});
+	return m_presets.at(index).values;
 }
 
 void PTZDevice::cancelRecall()
