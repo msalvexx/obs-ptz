@@ -13,15 +13,17 @@ namespace {
  * tests/obs-integration/test_api_doc.py holds to this */
 const PTZApiProc kDeviceProcs[] = {
 	{"ptz_get_api_version", "void ptz_get_api_version(out int major, out int minor)", PTZ_ACCESS_READ},
-	{"ptz_stop", "void ptz_stop()", PTZ_ACCESS_CONTROL},
-	{"ptz_home_recall", "void ptz_home_recall()", PTZ_ACCESS_CONTROL},
+	{"ptz_stop", "void ptz_stop(string caller)", PTZ_ACCESS_CONTROL},
+	{"ptz_home_recall", "void ptz_home_recall(string caller)", PTZ_ACCESS_CONTROL},
 	{"ptz_home_save", "void ptz_home_save()", PTZ_ACCESS_CONTROL},
-	{"ptz_move", "void ptz_move(float pan, float tilt, float zoom, float focus)", PTZ_ACCESS_CONTROL},
-	{"ptz_move_abs", "void ptz_move_abs(float pan, float tilt, float zoom, float focus, float speed)",
+	{"ptz_move", "void ptz_move(float pan, float tilt, float zoom, float focus, string caller)",
 	 PTZ_ACCESS_CONTROL},
-	{"ptz_move_rel", "void ptz_move_rel(float pan, float tilt)", PTZ_ACCESS_CONTROL},
+	{"ptz_move_abs",
+	 "void ptz_move_abs(float pan, float tilt, float zoom, float focus, float speed, string caller)",
+	 PTZ_ACCESS_CONTROL},
+	{"ptz_move_rel", "void ptz_move_rel(float pan, float tilt, string caller)", PTZ_ACCESS_CONTROL},
 	{"ptz_preset_save", "void ptz_preset_save(string id)", PTZ_ACCESS_CONTROL},
-	{"ptz_preset_recall", "void ptz_preset_recall(string id)", PTZ_ACCESS_CONTROL},
+	{"ptz_preset_recall", "void ptz_preset_recall(string id, string caller)", PTZ_ACCESS_CONTROL},
 	{"ptz_preset_capture_thumbnail", "void ptz_preset_capture_thumbnail(string id, bool if_arrived)",
 	 PTZ_ACCESS_CONTROL},
 	{"ptz_get_state", "ptr ptz_get_state(ptr state)", PTZ_ACCESS_READ},
@@ -49,6 +51,7 @@ const PTZApiSignal kDeviceSignals[] = {
 	{"ptz_preset_list_reset", "void ptz_preset_list_reset(ptr source)"},
 	{"ptz_preset_create_done", "void ptz_preset_create_done(ptr source, string request, string id)"},
 	{"ptz_preset_recalled", "void ptz_preset_recalled(ptr source, string id)"},
+	{"ptz_moved", "void ptz_moved(ptr source, string caller, ptr axes)"},
 };
 
 const PTZApiProc kDiscoveryProcs[] = {

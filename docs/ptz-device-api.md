@@ -571,11 +571,21 @@ Controllers must not assume that all devices implement the same API version.
 A caller must check each device's own before relying on anything else in the API.
 Access: read.
 
-### `void ptz_stop()`
+### Naming the caller
+
+Every proc that moves or stops the camera (`ptz_stop`, `ptz_home_recall`,
+`ptz_move`, `ptz_move_abs`, `ptz_move_rel` and `ptz_preset_recall`) reads a
+`caller` (string, optional): a name for whoever is calling, which `ptz_moved`
+passes on.
+A controller that wants to tell its own moves from other people's gives one of
+its own, and takes every other, and none, as someone else's.
+Added in 0.12.
+
+### `void ptz_stop(string caller)`
 
 Stops all movement: pan, tilt, zoom and focus.
 
-### `void ptz_home_recall()`
+### `void ptz_home_recall(string caller)`
 
 Moves to the home position.
 Needs the `home` feature.
@@ -585,7 +595,7 @@ Needs the `home` feature.
 Saves the current position as the home position.
 Needs the `home_set` feature.
 
-### `void ptz_move(float pan, float tilt, float zoom, float focus)`
+### `void ptz_move(float pan, float tilt, float zoom, float focus, string caller)`
 
 Moves at a speed, until told otherwise or stopped.
 Needs the `pan`, `tilt`, `zoom` and `focus` features, for each axis it moves.
@@ -606,7 +616,7 @@ A zero stops that axis; an axis left out is left as it is.
 The sign of a speed is the way its axis's position goes, as the state reports it:
 a positive speed increases the position, a negative one decreases it.
 
-### `void ptz_move_abs(float pan, float tilt, float zoom, float focus, float speed)`
+### `void ptz_move_abs(float pan, float tilt, float zoom, float focus, float speed, string caller)`
 
 Moves to a position and stops there.
 Needs the `pan_abs`, `tilt_abs`, `zoom_abs` and `focus_abs` features, for each
@@ -630,7 +640,7 @@ Reads, each optional, so that a caller gives only the axes it moves:
 
 An axis left out is left where it is.
 
-### `void ptz_move_rel(float pan, float tilt)`
+### `void ptz_move_rel(float pan, float tilt, string caller)`
 
 Moves by a distance.
 Needs the `pan_rel` and `tilt_rel` features, for each axis it moves.
@@ -732,7 +742,7 @@ A preset of the local store captures every value the device reports, see
 [Presets](#presets).
 Needs the `presets` feature.
 
-### `void ptz_preset_recall(string id)`
+### `void ptz_preset_recall(string id, string caller)`
 
 Goes to the preset `id`.
 Reads `id` (string, required).
@@ -889,6 +899,21 @@ fixed 3 seconds after the recall.
 Only the last recall is announced: a newer recall, or a `ptz_stop`,
 `ptz_move_abs`, `ptz_move_rel`, `ptz_home_recall`, or a `ptz_move` with a speed
 that is not 0, before it arrives, means it never does.
+
+### `void ptz_moved(ptr source, string caller, ptr axes)`
+
+A call is about to move or stop the camera.
+`caller` is the name the call gave, or "" if it gave none.
+`axes` is an `obs_data_t *` with `pan`, `tilt`, `zoom` and `focus` true for
+each axis the call moves or stops: for a camera preset, whose values only the
+camera knows, pan, tilt and zoom.
+It is signalled before the command goes to the camera.
+A `ptz_move` speed of 0 on an axis that is not moving is no movement, and is
+not announced, as an idle joystick sends one over and over.
+`ptz_trigger` with `discover_limits` is announced too, with "".
+A move made with the camera's own remote control does not go through the
+device, and is not announced.
+Added in 0.12.
 
 ### `void ptz_preset_list_reset(ptr source)`
 
